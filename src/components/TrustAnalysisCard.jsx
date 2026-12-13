@@ -102,8 +102,7 @@ export default function TrustAnalysisCard({
   onListenText,
   onSubmitFollowUp,
   checkedItems,
-  onToggleChecklistItem,
-  onOpenApiKeyModal
+  onToggleChecklistItem
 }) {
   const [followUpDraft, setFollowUpDraft] = useState('');
 
@@ -112,12 +111,11 @@ export default function TrustAnalysisCard({
       <section className="card" aria-live="assertive">
         <div className="alert-box alert-CRITICAL" role="alert">
           <h2 className="card-title" style={{ marginBottom: '6px' }}>
-            ▲ CONFIGURATION ALERT — Gemini API Authentication Failed
+            ▲ AI Triage Service Temporarily Unavailable
           </h2>
-          <p style={{ margin: '0 0 10px 0' }}>{authError.message}</p>
-          <button type="button" className="btn btn-primary" onClick={onOpenApiKeyModal}>
-            {lang === 'hi' ? 'API Key Settings खोलें' : 'Open API Key Settings'}
-          </button>
+          <p style={{ margin: 0 }}>
+            Live AI triage is currently unavailable. Please use the verified official helplines above (112) immediately.
+          </p>
         </div>
       </section>
     );

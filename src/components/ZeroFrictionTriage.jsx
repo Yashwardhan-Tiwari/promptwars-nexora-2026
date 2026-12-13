@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { getUiStrings } from '../constants/languages.js';
 import {
   blobToBase64,
   buildGoogleMapsUrl,
@@ -105,16 +106,29 @@ export default function ZeroFrictionTriage({
   const [mediaError, setMediaError] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [sosCountdown, setSosCountdown] = useState(0);
+  const ui = getUiStrings(lang);
 
   const handleSelectCommon = (item) => {
+    if (selectedType === item.id) {
+      setSelectedType(null);
+      onTextChange('');
+      return;
+    }
     setSelectedType(item.id);
     setOtherOpen(false);
+    setSilentOpen(false);
     onTextChange(item.text);
   };
 
   const handleOpenOther = () => {
+    if (otherOpen) {
+      setOtherOpen(false);
+      setSelectedType(null);
+      return;
+    }
     setSelectedType('other');
     setOtherOpen(true);
+    setSilentOpen(false);
   };
 
   const toggleChip = (chipId) => {
@@ -287,7 +301,7 @@ export default function ZeroFrictionTriage({
             {lang === 'hi' ? 'त्वरित आपातकालीन इनपुट' : 'EMERGENCY INTAKE'}
           </div>
           <h2 id="triage-input-heading" className="card-title">
-            {lang === 'hi' ? 'सामान्य आपातकालीन स्थितियां' : 'Common Emergencies'}
+            {ui.commonEmergencies}
           </h2>
         </div>
         <button
@@ -295,20 +309,30 @@ export default function ZeroFrictionTriage({
           className="btn btn-sos"
           onClick={handleQuickSosClick}
           disabled={analyzing || sosCountdown > 0}
+          title="Capture GPS and 3 sec audio for immediate 112 dispatch"
         >
           {sosCountdown > 0
             ? lang === 'hi'
-              ? `● SOS रिकॉर्डिंग (${sosCountdown}s)...`
-              : `● SOS Recording (${sosCountdown}s)...`
-            : lang === 'hi'
-              ? 'त्वरित SOS (3s कैप्चर)'
-              : 'Quick SOS (3s Capture)'}
+              ? `● SOS रिकॉर्डिंग (${sosCountdown} sec)...`
+              : `● SOS Recording (${sosCountdown} sec)...`
+            : ui.quickSos}
         </button>
       </div>
 
-      {/* Common Emergencies + Other Emergency */}
+      {/* Silent SOS (First Position) + Common Emergencies + Other Emergency */}
       <div style={{ marginBottom: '14px' }}>
         <div className="scenario-grid">
+          <button
+            type="button"
+            className={`scenario-pill scenario-pill-silent ${silentOpen ? 'scenario-pill-silent-active' : ''}`}
+            onClick={() => {
+              setSilentOpen((prev) => !prev);
+              setOtherOpen(false);
+            }}
+          >
+            <span className="scenario-tag">STEALTH • ZERO-TYPING</span>
+            <strong>{ui.silentSos}</strong>
+          </button>
           {COMMON_EMERGENCIES.map((item) => (
             <button
               key={item.id}
@@ -325,16 +349,6 @@ export default function ZeroFrictionTriage({
             onClick={handleOpenOther}
           >
             <strong>{lang === 'hi' ? '+ अन्य आपातकाल' : '+ Other Emergency'}</strong>
-          </button>
-          <button
-            type="button"
-            className={`scenario-pill scenario-pill-silent ${silentOpen ? 'scenario-pill-active' : ''}`}
-            onClick={() => {
-              setSilentOpen((prev) => !prev);
-              setOtherOpen(false);
-            }}
-          >
-            <strong>{lang === 'hi' ? 'साइलेंट SOS (बिना टाइप)' : 'Silent SOS (No-Type)'}</strong>
           </button>
         </div>
       </div>
@@ -444,9 +458,7 @@ export default function ZeroFrictionTriage({
             ? lang === 'hi'
               ? 'क्या हो रहा है? (बिजली, रसायन, सांप काटना, भूस्खलन आदि)'
               : 'What is happening?'
-            : lang === 'hi'
-              ? 'आपकी आपातकालीन स्थिति क्या है?'
-              : 'WHAT IS YOUR EMERGENCY?'}
+            : ui.whatIsEmergency}
         </label>
         <textarea
           id="emergency-description"
@@ -656,9 +668,7 @@ export default function ZeroFrictionTriage({
             ? lang === 'hi'
               ? 'सत्यापित विश्लेषण जारी है...'
               : 'Analyzing & Mapping Verified Helplines...'
-            : lang === 'hi'
-              ? 'विश्लेषण करें और सत्यापित सहायता पाएं'
-              : 'Analyze & Get Verified Help'}
+            : ui.analyzeBtn}
         </button>
       </div>
     </section>

@@ -12,7 +12,23 @@ During active emergencies—floods, highway crashes, medical distress, or viral 
 
 ---
 
-## 2. Decoupled Intelligence & LIFEBridge TRUST Layer
+## 2. System Architecture & Safety Pipeline
+
+```mermaid
+flowchart LR
+    A["User Input (Text / Voice / Photo / GPS)"] --> B["PII Redaction & Input Sanitizer"]
+    B --> C["Gemini Triage & Multilingual Engine"]
+    C --> D["Deterministic Helpline Firewall (Hardcoded Indian Emergency Routing)"]
+    D --> E["Offline Fallback & Role Briefing Card"]
+
+    style A fill:#F1F5F9,stroke:#0F172A,color:#0F172A
+    style B fill:#EFF6FF,stroke:#1D4ED8,color:#0F172A
+    style C fill:#EFF6FF,stroke:#1D4ED8,color:#0F172A
+    style D fill:#FEF2F2,stroke:#DC2626,color:#991B1B
+    style E fill:#ECFDF5,stroke:#059669,color:#065F46
+```
+
+## 3. Decoupled Intelligence & LIFEBridge TRUST Layer
 LIFEBridge AI separates **AI Perception** from **Deterministic Safety Execution**:
 - **Perception Engine (`src/services/geminiService.js`):** Single-call multimodal `generateContent` (`responseMimeType: "application/json"`) processes text, `<canvas>`-compressed JPEG images, and voice audio (`MediaRecorder` / audio upload).
 - **LIFEBridge TRUST Analysis (`src/components/TrustAnalysisCard.jsx`):**
@@ -24,7 +40,22 @@ LIFEBridge AI separates **AI Perception** from **Deterministic Safety Execution*
 
 ---
 
-## 3. Auditable Indian Helpline Firewall (`src/data/verifiedHelplines.js` & `src/utils/deterministicFirewall.js`)
+## 4. Top-10 Disaster & Crisis Reliability Matrix
+
+| Scenario & Severity | AI Triage & Multilingual Action | Deterministic Helpline Routed | PII & Privacy Protection | Offline / Low-Signal Survival Behavior |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Medical Emergency (CRITICAL)** | Detects cardiac/respiratory distress in 10+ languages; outputs 60s CPR/airway guide | `112`, `108` | Redacts caller phone & name in responder packets | Cached `lifebridge_verified_registry_v1` + offline CPR SVG steps |
+| **2. Fire / Smoke (CRITICAL)** | Identifies smoke/entrapment; escalates calm text if photo shows flames | `112`, `101`, `108` | Strips personal numbers while keeping `112`/`101` | Survival Mode pure B&W zero-animation checklist |
+| **3. Domestic / Women's Safety (CRITICAL)** | Silent SOS (No-Type) arms discreet packet + instant decoy blog camouflage | `112`, `181`, `1091` | Zero audio, zero speech prompts, `Esc` / `Ctrl+Shift+L` | Works 100% offline with cached `181`/`112` & GPS |
+| **4. Child Distress / Missing (HIGH)** | Flags `[Unverified forward]` rumors; asks 1 critical verification question | `112`, `1098` | Redacts guardian/reporter PII from shareable briefs | Deterministic category fallback routes to `1098` |
+| **5. Road Accident (CRITICAL)** | Conflicting-modality guard escalates minor text + severe crash photo | `112`, `108`, `101`, `100` | Safe-to-Share brief redacts personal phones/names | Preserves Google Maps link & `Last Known Good Location` |
+| **6. Earthquake / Structural Collapse (CRITICAL)** | Extracts entrapment count & floor/landmark; generates rescue brief | `112`, `1078`, `101` | Strips personal identifiers before NGO/shelter share | Offline deterministic heuristic + local checklist |
+| **7. Flood / Severe Weather (CRITICAL)** | Flags hypothermia & road-isolation secondary risks | `112`, `1078`, `1070`, `108` | Redacts personal contact info; keeps GPS coordinates | Cached NDMA (`1078`) & Control Room (`1070`) |
+| **8. Gas / Chemical Leak (HIGH)** | Guided `+ Other Emergency` captures active hazard & people affected | `112`, `101`, `108` | Sanitizes raw text & validates max 10 MB uploads | Instant offline triage rules if Gemini unreachable |
+| **9. Silent Threat / Intrusion (CRITICAL)** | 1-tap Silent SOS card switches to `Daily Tech & Campus Blog` | `112`, `181`, `100` | Hides active emergency UI; no visible unlock button | Silent GPS capture + offline `112` packet |
+| **10. Zero-Connectivity Offline Mode (HIGH)** | Activates `DEMO SIMULATION` / offline deterministic triage rules | `112` (Guaranteed) | Zero external transmission; local-only processing | Full `localStorage` helpline cache + Survival Mode |
+
+## 5. Auditable Indian Helpline Firewall (`src/data/verifiedHelplines.js` & `src/utils/deterministicFirewall.js`)
 The deterministic firewall strictly filters every AI recommendation against an immutable registry of **11 verified Indian official helplines**:
 - `112` — ERSS Unified National Emergency (Police, Fire, Medical, Disaster) (`https://ners.in`)
 - `100` — Police Emergency Control Room (`https://mha.gov.in`)

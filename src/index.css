@@ -521,24 +521,28 @@ select:focus-visible {
 
 .scenario-pill {
   text-align: left;
-  padding: 9px 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  border: 2px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   background: var(--bg-subtle);
   color: var(--text-primary);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease, transform 150ms ease;
 }
 
 .scenario-pill:hover {
   border-color: var(--accent-primary);
+  background: var(--bg-surface);
 }
 
 .scenario-pill-active {
-  border-color: var(--accent-primary);
+  border: 2px solid var(--accent-primary);
   background: var(--bg-surface);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16), 0 4px 10px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
 }
 
 .scenario-pill-other {
@@ -547,9 +551,17 @@ select:focus-visible {
 }
 
 .scenario-pill-silent {
-  border-color: var(--critical-border);
+  border: 2px solid #d97706;
+  background: #fffbeb;
+  color: var(--text-primary);
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.scenario-pill-silent-active {
+  border: 2px solid var(--critical-border);
   background: var(--critical-bg);
   color: var(--critical-text);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
 }
 
 .silent-sos-grid {

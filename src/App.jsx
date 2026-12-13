@@ -1,20 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import BlindVoiceOverlay from './components/BlindVoiceOverlay.jsx';
 import CrisisTimeline from './components/CrisisTimeline.jsx';
+import DecoyBlogScreen from './components/DecoyBlogScreen.jsx';
 import PracticeDispatchModal from './components/PracticeDispatchModal.jsx';
 import RoleBriefingCard from './components/RoleBriefingCard.jsx';
 import TopBar from './components/TopBar.jsx';
 import TrustAnalysisCard from './components/TrustAnalysisCard.jsx';
 import VerifiedDialerPanel from './components/VerifiedDialerPanel.jsx';
 import ZeroFrictionTriage from './components/ZeroFrictionTriage.jsx';
-import {
-  analyzeEmergency,
-  getConfiguredApiKey
-} from './services/geminiService.js';
-import {
-  cacheVerifiedHelplines,
-  getCachedVerifiedHelplines
-} from './utils/deterministicFirewall.js';
+import { useEmergencyConnectivity } from './hooks/useEmergencyConnectivity.js';
+import { getUiStrings } from './constants/languages.js';
+import { analyzeEmergency } from './services/geminiService.js';
 import { executeSafeDispatch } from './utils/dispatchHandler.js';
 import { speakText } from './utils/voiceAssistant.js';
 
@@ -22,22 +18,18 @@ const PENDING_RESCUE_KEY = 'lifebridge_pending_rescue';
 
 export default function App() {
   const [lang, setLang] = useState('en');
-  const [practiceMode, setPracticeMode] = useState(false);
+  const [practiceMode] = useState(false);
   const [decoyActive, setDecoyActive] = useState(false);
   const [colorBlindSafe, setColorBlindSafe] = useState(false);
   const [survivalMode, setSurvivalMode] = useState(false);
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
+  const { isOnline, connectivityState } = useEmergencyConnectivity(survivalMode);
 
   const [voiceOverlayOpen, setVoiceOverlayOpen] = useState(false);
-  const [hasApiKey] = useState(() => Boolean(getConfiguredApiKey().apiKey));
 
   const [text, setText] = useState('');
   const [visualContext, setVisualContext] = useState('');
   const [imageAttachment, setImageAttachment] = useState(null);
   const [audioAttachment, setAudioAttachment] = useState(null);
-  const [activeScenarioId, setActiveScenarioId] = useState(null);
 
   const [location, setLocation] = useState(null);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -51,25 +43,6 @@ export default function App() {
   const [simulatedDispatch, setSimulatedDispatch] = useState(null);
   const [pendingRescue, setPendingRescue] = useState(null);
 
-  // Initialize versioned localStorage cache for verified Indian helplines
-  useEffect(() => {
-    cacheVerifiedHelplines();
-    getCachedVerifiedHelplines();
-  }, []);
-
-  // Track online/offline connectivity for 3-state Connectivity Pill
-  useEffect(() => {
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
-
-  // Return-to-Rescue Loop: listen to visibilitychange ONLY when lifebridge_pending_rescue exists
   useEffect(() => {
     const checkPendingRescue = () => {
       if (document.visibilityState !== 'visible') return;
@@ -98,7 +71,6 @@ export default function App() {
     };
   }, [pendingRescue]);
 
-  // 1-Tap Quick Exit / Decoy Screen (Esc to mask, Ctrl+Shift+L to restore)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -112,18 +84,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Update document.title to match decoy camouflage or active assistant
   useEffect(() => {
     document.title = decoyActive
       ? 'Daily Tech & Campus Blog — Morning Notes'
       : 'LIFEBridge AI — Emergency Triage & Dispatch Assistant';
   }, [decoyActive]);
-
-  const connectivityState = survivalMode
-    ? 'survival'
-    : !isOnline || !hasApiKey
-      ? 'limited'
-      : 'connected';
 
   const appendTimelineEvent = (type, message) => {
     setTimeline((prev) => [
@@ -162,7 +127,6 @@ export default function App() {
       },
       () => {
         setGpsLoading(false);
-        // Mark any existing location explicitly as stale Last Known Good Location
         setLocation((prev) => (prev ? { ...prev, isLive: false } : prev));
         appendTimelineEvent(
           'GPS Fallback',
@@ -173,10 +137,15 @@ export default function App() {
     );
   };
 
-  const runAnalysis = async ({ overrideText, overrideVisualContext, overrideScenarioId, overrideGps, overrideLandmark } = {}) => {
+  const runAnalysis = async ({
+    overrideText,
+    overrideVisualContext,
+    overrideGps,
+    overrideLandmark
+  } = {}) => {
     const activeText = overrideText !== undefined ? overrideText : text;
-    const activeVisual = overrideVisualContext !== undefined ? overrideVisualContext : visualContext;
-    const activeScenario = overrideScenarioId !== undefined ? overrideScenarioId : activeScenarioId;
+    const activeVisual =
+      overrideVisualContext !== undefined ? overrideVisualContext : visualContext;
     const activeGps = overrideGps !== undefined ? overrideGps : location;
     const activeLandmark = overrideLandmark !== undefined ? overrideLandmark : landmark;
 
@@ -191,44 +160,23 @@ export default function App() {
       audio: audioAttachment,
       gps: activeGps,
       landmark: activeLandmark,
-      scenarioId: activeScenario,
-      forceOffline: survivalMode || !isOnline
+      forceOffline: survivalMode || !isOnline,
+      targetLanguage: lang
     });
 
     setAnalyzing(false);
 
     if (result.authError) {
       setAuthError(result.authError);
-      appendTimelineEvent('Auth Alert', result.authError.message);
+      appendTimelineEvent('Service Alert', result.authError.message);
       return;
     }
 
     setAnalysis(result);
     appendTimelineEvent(
-      result.isSimulated ? 'Demo Simulation Triage' : 'Gemini Live Triage',
+      result.isSimulated ? 'Offline Triage' : 'Gemini Live Triage',
       `${result.urgency} (${result.primary_category.replace('_', ' ')}) -> Verified routes: ${result.recommended_contact_ids.join(', ')}`
     );
-  };
-
-  const handleSelectScenario = (scenario) => {
-    setActiveScenarioId(scenario.id);
-    setText(scenario.text);
-    setVisualContext(scenario.visualContext);
-    setLocation(scenario.gps);
-    setLandmark(scenario.landmark);
-    setImageAttachment(null);
-    setAudioAttachment(null);
-    appendTimelineEvent(
-      'Fictional Preset Loaded',
-      `Loaded "${scenario.labelEn}" (Sample scenario — fictional)`
-    );
-    runAnalysis({
-      overrideText: scenario.text,
-      overrideVisualContext: scenario.visualContext,
-      overrideScenarioId: scenario.id,
-      overrideGps: scenario.gps,
-      overrideLandmark: scenario.landmark
-    });
   };
 
   const handleDispatch = ({ channel = 'call', number = '112', smsBody = '', isQuickSos = false }) => {
@@ -241,7 +189,6 @@ export default function App() {
       onSimulatedDispatch: (payload) => setSimulatedDispatch(payload)
     });
 
-    // Store pending rescue marker for Return-to-Rescue Loop
     const marker = {
       helpline: res.number,
       startedAt: new Date().toISOString(),
@@ -254,7 +201,7 @@ export default function App() {
     }
 
     appendTimelineEvent(
-      res.blockedRealExecution ? 'Practice Mode Dispatch' : 'Live Dispatch Triggered',
+      res.blockedRealExecution ? 'Simulated Dispatch' : 'Live Dispatch Triggered',
       `${res.channel.toUpperCase()} -> ${res.number}${isQuickSos ? ' (Quick SOS)' : ''}`
     );
   };
@@ -327,25 +274,21 @@ export default function App() {
   };
 
   const handleSilentSos = (card) => {
-    // 1. Switch immediately into stealth decoy camouflage (0 extra steps)
     setDecoyActive(true);
-    // 2. Silently capture GPS & arm 112/181 dispatch packet in the background
     if (navigator.geolocation) {
       handleRequestGps();
     }
     appendTimelineEvent('Silent SOS Armed', `Silent SOS armed (${card.labelEn}) -> 112 & 181`);
     void runAnalysis({
-      overrideText: `${card.text} Route to 112 and 181 Women Helpline.`,
-      overrideScenarioId: null
+      overrideText: `${card.text} Route to 112 and 181 Women Helpline.`
     });
   };
 
   const handleFollowUpSubmit = async (replyText) => {
     const mergedText = `${text}\nUpdate: ${replyText}`.trim();
     setText(mergedText);
-    setActiveScenarioId(null);
     appendTimelineEvent('Follow-Up Update', replyText);
-    await runAnalysis({ overrideText: mergedText, overrideScenarioId: null });
+    await runAnalysis({ overrideText: mergedText });
   };
 
   const handleToggleChecklist = (idx) => {
@@ -353,40 +296,7 @@ export default function App() {
   };
 
   if (decoyActive) {
-    return (
-      <main className="decoy-screen" aria-label="Daily Tech and Campus Blog">
-        <article className="decoy-card">
-          <div className="section-kicker" style={{ marginBottom: '6px' }}>
-            CAMPUS &amp; TECH • 4 MIN READ
-          </div>
-          <h1
-            style={{ margin: '0 0 10px 0', fontSize: '1.35rem', cursor: 'default', userSelect: 'none' }}
-            onClick={(e) => {
-              if (e.detail === 3) {
-                setDecoyActive(false);
-              }
-            }}
-          >
-            Morning Notes: Distributed Systems &amp; Campus Study Guide
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
-            <strong>Weather:</strong> Partly cloudy, 24°C • Light breeze 8 km/h • Humidity 52%
-          </p>
-          <p style={{ lineHeight: 1.65 }}>
-            Modern client-side web applications increasingly rely on deterministic local state
-            machines paired with asynchronous network fallbacks. Keeping core data structures
-            immutable ensures predictable rendering even under intermittent campus Wi-Fi.
-          </p>
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '14px 0' }} />
-          <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Bookmarked Reading &amp; Lab Links</h2>
-          <ul style={{ margin: 0, paddingLeft: '18px', lineHeight: 1.7 }}>
-            <li>Chapter 4: Environmental Systems &amp; Water Conservation</li>
-            <li>Thermodynamics Lab — Formula Summary Sheet</li>
-            <li>Weekly Seminar Notes: Resilient Offline-First Design</li>
-          </ul>
-        </article>
-      </main>
-    );
+    return <DecoyBlogScreen onRestore={() => setDecoyActive(false)} />;
   }
 
   return (
@@ -400,7 +310,7 @@ export default function App() {
 
       <TopBar
         lang={lang}
-        onToggleLang={() => setLang((prev) => (prev === 'en' ? 'hi' : 'en'))}
+        onSelectLang={setLang}
         connectivityState={connectivityState}
         colorBlindSafe={colorBlindSafe}
         onToggleColorBlindSafe={() => setColorBlindSafe((prev) => !prev)}
@@ -415,10 +325,7 @@ export default function App() {
           <ZeroFrictionTriage
             lang={lang}
             text={text}
-            onTextChange={(val) => {
-              setText(val);
-              setActiveScenarioId(null);
-            }}
+            onTextChange={setText}
             visualContext={visualContext}
             onVisualContextChange={setVisualContext}
             imageAttachment={imageAttachment}
@@ -457,9 +364,7 @@ export default function App() {
                 {lang === 'hi' ? 'एआई ट्रायज प्रतीक्षा' : 'AWAITING TRIAGE'}
               </div>
               <p style={{ margin: 0, color: 'var(--text-secondary)', fontWeight: 500 }}>
-                {lang === 'hi'
-                  ? 'AI ट्रायज, डिस्पैच तैयारी ट्रैकिंग, ऑपरेटर टेलीप्रॉम्पटर और रिस्पॉन्डर पैकेट बनाने के लिए कोई आपातकाल चुनें या लिखें।'
-                  : 'Select an emergency or describe what is happening to generate AI triage, Dispatch Readiness tracking, Operator Teleprompter, and Responder Packets.'}
+                {getUiStrings(lang).awaitingTriage}
               </p>
             </section>
           ) : (
@@ -472,7 +377,6 @@ export default function App() {
                 onSubmitFollowUp={handleFollowUpSubmit}
                 checkedItems={checkedItems}
                 onToggleChecklistItem={handleToggleChecklist}
-                onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
               />
 
               <RoleBriefingCard
@@ -490,13 +394,7 @@ export default function App() {
       </main>
 
       <footer className="footer-attribution">
-        <span>
-          <strong>Powered by Google Gemini API &amp; Google AI Studio</strong> • Decoupled
-          Intelligence + Deterministic Indian Helpline Firewall
-        </span>
-        <span>
-          Registry Cache: <code>lifebridge_verified_registry_v1</code> • Max Raw Upload: 10 MB
-        </span>
+        <span>{getUiStrings(lang).footerDisclaimer}</span>
       </footer>
 
       <PracticeDispatchModal

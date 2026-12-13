@@ -3,9 +3,6 @@ import { SAMPLE_SCENARIOS } from '../data/sampleScenarios.js';
 import { applyDeterministicFirewall } from '../utils/deterministicFirewall.js';
 import { sanitizeText } from '../utils/validators.js';
 
-export const SESSION_API_KEY_STORAGE = 'lifebridge_gemini_api_key';
-export const SESSION_MODEL_STORAGE = 'lifebridge_gemini_primary_model';
-
 export const DEFAULT_PRIMARY_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 export const OPTIONAL_ADVANCED_MODEL = 'gemini-4-hydrogen';
@@ -55,19 +52,9 @@ const TRIAGE_JSON_PROMPT_SCHEMA = `{
 }`;
 
 /**
- * Retrieve session-only API key first (safe path for public deployments),
- * falling back optionally to VITE_GEMINI_API_KEY for local development only.
+ * Read Gemini API key strictly and exclusively from environment variables.
  */
 export function getConfiguredApiKey() {
-  try {
-    const sessionKey = globalThis.sessionStorage?.getItem(SESSION_API_KEY_STORAGE);
-    if (sessionKey && sessionKey.trim()) {
-      return { apiKey: sessionKey.trim(), source: 'sessionStorage' };
-    }
-  } catch {
-    // Ignore sessionStorage errors
-  }
-
   const envKey =
     typeof import.meta !== 'undefined' && import.meta.env
       ? import.meta.env.VITE_GEMINI_API_KEY
@@ -80,14 +67,6 @@ export function getConfiguredApiKey() {
 }
 
 export function getSelectedPrimaryModel() {
-  try {
-    const stored = globalThis.sessionStorage?.getItem(SESSION_MODEL_STORAGE);
-    if (stored && AVAILABLE_MODELS.some((m) => m.id === stored)) {
-      return stored;
-    }
-  } catch {
-    // Ignore storage read errors
-  }
   return DEFAULT_PRIMARY_MODEL;
 }
 
@@ -127,7 +106,8 @@ export async function analyzeEmergency(
     primaryModel = getSelectedPrimaryModel(),
     fallbackModel = DEFAULT_FALLBACK_MODEL,
     timeoutMs = GEMINI_TIMEOUT_MS,
-    forceOffline = false
+    forceOffline = false,
+    targetLanguage = 'auto'
   },
   { clientFactory } = {}
 ) {
@@ -159,7 +139,8 @@ export async function analyzeEmergency(
     image,
     audio,
     gps,
-    landmark: cleanLandmark
+    landmark: cleanLandmark,
+    targetLanguage
   });
 
   const modelsToTry =
@@ -252,14 +233,20 @@ async function invokeGeminiWithTimeout(ai, modelId, parts, timeoutMs) {
   }
 }
 
-function buildMultimodalParts({ text, visualContext, image, audio, gps, landmark }) {
+function buildMultimodalParts({ text, visualContext, image, audio, gps, landmark, targetLanguage = 'auto' }) {
   const gpsInfo =
     gps && typeof gps.lat === 'number' && typeof gps.lng === 'number'
       ? `GPS: ${gps.lat}, ${gps.lng} (±${gps.accuracy || '?'}m, live=${Boolean(gps.isLive)}, capturedAt=${gps.capturedAt || 'unknown'})`
       : 'GPS: Unavailable';
 
+  const langDirective =
+    targetLanguage && targetLanguage !== 'auto'
+      ? `Respond in user's selected language code "${targetLanguage}" for summaries, follow-up questions, and checklists, while keeping all Indian emergency helpline numbers (112, 108, 181, 1098, 101, 100) exact and unaltered.`
+      : 'Match the language of the user input while keeping all Indian emergency helpline numbers (112, 108, 181, 1098, 101, 100) exact and unaltered.';
+
   const promptText = [
     'Analyze this emergency input and return ONLY JSON matching the schema below.',
+    langDirective,
     `Schema: ${TRIAGE_JSON_PROMPT_SCHEMA}`,
     `User Text: ${text || '(none provided)'}`,
     visualContext ? `Visual Context Note: ${visualContext}` : null,

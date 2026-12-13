@@ -18,21 +18,55 @@ export default function BlindVoiceOverlay({
   const [capabilities] = useState(() => detectVoiceCapabilities());
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [pendingDial, setPendingDial] = useState(null);
   const [voiceNotice, setVoiceNotice] = useState('');
   const recognitionRef = useRef(null);
+  const isSpeakingRef = useRef(false);
+  const wantListeningRef = useRef(false);
+  const lastTranscriptRef = useRef({ text: '', time: 0 });
+
+  const speakSafely = (msg) => {
+    isSpeakingRef.current = true;
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // Ignore abort errors
+      }
+    }
+    setListening(false);
+    speakText(msg, lang, {
+      onEnd: () => {
+        isSpeakingRef.current = false;
+        if (isOpen && wantListeningRef.current) {
+          setTimeout(() => {
+            if (isOpen && wantListeningRef.current && !isSpeakingRef.current) {
+              startRecognitionInstance();
+            }
+          }, 250);
+        }
+      },
+      onError: () => {
+        isSpeakingRef.current = false;
+      }
+    });
+  };
 
   useEffect(() => {
     if (!isOpen) {
+      wantListeningRef.current = false;
+      isSpeakingRef.current = false;
       stopSpeaking();
       if (recognitionRef.current) {
         try {
-          recognitionRef.current.stop();
+          recognitionRef.current.abort();
         } catch {
           // Ignore stop errors
         }
       }
       setListening(false);
+      setInterimTranscript('');
       setPendingDial(null);
       return;
     }
@@ -42,7 +76,7 @@ export default function BlindVoiceOverlay({
         ? 'ब्लाइंड वॉइस मोड सक्रिय है। आप कह सकते हैं: Call 112, Call Ambulance, Read Summary, या अपनी स्थिति बोलें।'
         : 'Blind Voice Mode active. Commands: Call 112, Call Ambulance, Read Summary, Analyze, or speak your emergency.';
     setVoiceNotice(intro);
-    speakText(intro, lang);
+    speakSafely(intro);
   }, [isOpen, lang]);
 
   if (!isOpen) return null;
@@ -55,7 +89,7 @@ export default function BlindVoiceOverlay({
       setPendingDial(cmd);
       const prompt = lang === 'hi' ? cmd.confirmPromptHi : cmd.confirmPromptEn;
       setVoiceNotice(prompt);
-      speakText(prompt, lang);
+      speakSafely(prompt);
       return;
     }
 
@@ -70,7 +104,7 @@ export default function BlindVoiceOverlay({
       setPendingDial(null);
       const msg = lang === 'hi' ? 'कॉल रद्द कर दी गई।' : 'Dial request cancelled.';
       setVoiceNotice(msg);
-      speakText(msg, lang);
+      speakSafely(msg);
       return;
     }
 
@@ -81,7 +115,7 @@ export default function BlindVoiceOverlay({
           ? 'अभी कोई विश्लेषण उपलब्ध नहीं है।'
           : 'No analysis summary is available yet.');
       setVoiceNotice(summary);
-      speakText(summary, lang);
+      speakSafely(summary);
       return;
     }
 
@@ -89,7 +123,7 @@ export default function BlindVoiceOverlay({
       onRunAnalyze();
       const msg = lang === 'hi' ? 'आपातकालीन विश्लेषण शुरू किया जा रहा है।' : 'Running emergency triage analysis.';
       setVoiceNotice(msg);
-      speakText(msg, lang);
+      speakSafely(msg);
       return;
     }
 
@@ -100,43 +134,84 @@ export default function BlindVoiceOverlay({
           ? `टेक्स्ट जोड़ा गया: ${cmd.text}`
           : `Added to emergency report: ${cmd.text}`;
       setVoiceNotice(msg);
-      speakText(msg, lang);
+      speakSafely(msg);
     }
   };
 
-  const toggleListening = () => {
-    if (!capabilities.speechRecognitionSupported) return;
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
+  const startRecognitionInstance = () => {
+    if (!capabilities.speechRecognitionSupported || isSpeakingRef.current) return;
 
     const RecognitionCtor = capabilities.RecognitionCtor;
     const recognition = new RecognitionCtor();
     recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
-      const spoken = event.results?.[0]?.[0]?.transcript || '';
-      handleParsedCommand(spoken);
+      if (isSpeakingRef.current) return;
+      let interim = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        const chunk = String(res?.[0]?.transcript || '').trim();
+        if (!chunk) continue;
+
+        if (!res.isFinal) {
+          interim += `${chunk} `;
+          continue;
+        }
+
+        // Strip accidental TTS echo phrases
+        const cleaned = chunk.replace(/^added to emergency report[:\s]*/i, '').trim();
+        if (!cleaned) continue;
+
+        // Deduplicate identical consecutive transcripts within 2 seconds
+        const now = Date.now();
+        if (
+          lastTranscriptRef.current.text.toLowerCase() === cleaned.toLowerCase() &&
+          now - lastTranscriptRef.current.time < 2000
+        ) {
+          continue;
+        }
+        lastTranscriptRef.current = { text: cleaned, time: now };
+        setInterimTranscript('');
+        handleParsedCommand(cleaned);
+      }
+
+      if (interim.trim()) {
+        setInterimTranscript(interim.trim());
+      }
     };
     recognition.onerror = () => {
       setListening(false);
-      setVoiceNotice(
-        lang === 'hi'
-          ? 'वॉइस पहचान में समस्या आई। कृपया पुनः प्रयास करें।'
-          : 'Speech recognition encountered an issue. Please try again or use buttons below.'
-      );
+      if (!isSpeakingRef.current) {
+        setVoiceNotice(
+          lang === 'hi'
+            ? 'वॉइस पहचान में समस्या आई। कृपया पुनः प्रयास करें।'
+            : 'Speech recognition encountered an issue. Please try again or use buttons below.'
+        );
+      }
     };
     recognition.onend = () => {
       setListening(false);
+      setInterimTranscript('');
     };
 
     recognitionRef.current = recognition;
     setListening(true);
     recognition.start();
+  };
+
+  const toggleListening = () => {
+    if (!capabilities.speechRecognitionSupported) return;
+    if (listening && recognitionRef.current) {
+      wantListeningRef.current = false;
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    wantListeningRef.current = true;
+    startRecognitionInstance();
   };
 
   return (
@@ -238,6 +313,12 @@ export default function BlindVoiceOverlay({
             {lang === 'hi' ? 'सारांश सुनें' : 'Read Summary'}
           </button>
         </div>
+
+        {interimTranscript && (
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+            Listening: &ldquo;{interimTranscript}&rdquo;
+          </p>
+        )}
 
         {transcript && (
           <p style={{ fontSize: '0.88rem' }}>

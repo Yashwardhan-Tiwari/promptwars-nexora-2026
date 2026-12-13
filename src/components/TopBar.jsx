@@ -1,8 +1,9 @@
 import React from 'react';
+import { SUPPORTED_LANGUAGES, getUiStrings } from '../constants/languages.js';
 
 export default function TopBar({
   lang,
-  onToggleLang,
+  onSelectLang,
   connectivityState,
   colorBlindSafe,
   onToggleColorBlindSafe,
@@ -11,6 +12,7 @@ export default function TopBar({
   onOpenVoiceOverlay,
   onQuickExit
 }) {
+  const ui = getUiStrings(lang);
   const statusMeta =
     connectivityState === 'survival'
       ? {
@@ -39,11 +41,7 @@ export default function TopBar({
           </div>
           <div>
             <h1 className="brand-title">LIFEBridge AI</h1>
-            <p className="brand-subtitle">
-              {lang === 'hi'
-                ? 'आपातकालीन ट्रायज और डिस्पैच सहायक • Powered by Google Gemini API'
-                : 'Emergency Triage & Dispatch Assistant • Powered by Google Gemini API'}
-            </p>
+            <p className="brand-subtitle">{ui.subtitle}</p>
           </div>
         </div>
 
@@ -52,14 +50,18 @@ export default function TopBar({
             {statusMeta.label}
           </span>
 
-          <button
-            type="button"
-            className="pill"
-            onClick={onToggleLang}
-            aria-pressed={lang === 'hi'}
+          <select
+            aria-label="Select Language"
+            className="pill pill-select"
+            value={lang}
+            onChange={(e) => onSelectLang(e.target.value)}
           >
-            {lang === 'hi' ? 'EN / हिंदी (सक्रिय)' : 'EN / हिंदी'}
-          </button>
+            {SUPPORTED_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.nativeLabel}
+              </option>
+            ))}
+          </select>
 
           <button
             type="button"
@@ -89,7 +91,7 @@ export default function TopBar({
             onClick={onQuickExit}
             title="Press Esc to mask screen immediately"
           >
-            {lang === 'hi' ? 'त्वरित निकास (Esc)' : 'Quick Exit (Esc)'}
+            {ui.quickExit}
           </button>
         </nav>
       </div>
