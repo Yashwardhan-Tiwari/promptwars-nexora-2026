@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import BlindVoiceOverlay from './components/BlindVoiceOverlay.jsx';
 import CrisisTimeline from './components/CrisisTimeline.jsx';
 import DecoyBlogScreen from './components/DecoyBlogScreen.jsx';
+import ImmediateSafetyCard from './components/ImmediateSafetyCard.jsx';
 import PracticeDispatchModal from './components/PracticeDispatchModal.jsx';
 import RoleBriefingCard from './components/RoleBriefingCard.jsx';
 import TopBar from './components/TopBar.jsx';
@@ -320,7 +321,8 @@ export default function App() {
         onQuickExit={() => setDecoyActive(true)}
       />
 
-      <main id="main-command-center" className="command-center">
+      <main id="main-command-center" className="command-center-2col">
+        {/* Left Column: Intake + Verified Calling Panel directly below */}
         <div className="column-stack">
           <ZeroFrictionTriage
             lang={lang}
@@ -342,9 +344,7 @@ export default function App() {
             onSilentSos={handleSilentSos}
             analyzing={analyzing}
           />
-        </div>
 
-        <div className="column-stack">
           <VerifiedDialerPanel
             lang={lang}
             analysis={analysis}
@@ -356,6 +356,16 @@ export default function App() {
             onReportCallOutcome={handleReportCallOutcome}
             onRetriage={() => runAnalysis()}
             onFocusFollowUp={handleFocusFollowUp}
+          />
+        </div>
+
+        {/* Right Column: Immediate Safety Checklist at top, Triage & Crisis Timeline in bottom-right */}
+        <div className="column-stack">
+          <ImmediateSafetyCard
+            lang={lang}
+            analysis={analysis}
+            checkedItems={checkedItems}
+            onToggleChecklistItem={handleToggleChecklist}
           />
 
           {!analysis && !authError ? (
@@ -375,8 +385,6 @@ export default function App() {
                 authError={authError}
                 onListenText={(msg) => speakText(msg, lang)}
                 onSubmitFollowUp={handleFollowUpSubmit}
-                checkedItems={checkedItems}
-                onToggleChecklistItem={handleToggleChecklist}
               />
 
               <RoleBriefingCard

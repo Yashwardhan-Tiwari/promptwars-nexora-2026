@@ -96,10 +96,12 @@ export default function ZeroFrictionTriage({
   const imageInputRef = useRef(null);
   const audioInputRef = useRef(null);
   const recorderRef = useRef(null);
+  const silentPanelRef = useRef(null);
 
   const [selectedType, setSelectedType] = useState(null);
   const [otherOpen, setOtherOpen] = useState(false);
   const [silentOpen, setSilentOpen] = useState(false);
+  const [silentPulse, setSilentPulse] = useState(false);
   const [selectedChips, setSelectedChips] = useState([]);
   const [peopleAffected, setPeopleAffected] = useState('');
 
@@ -283,7 +285,7 @@ export default function ZeroFrictionTriage({
     }
     let capturedAudio = audioAttachment;
     if (!capturedAudio && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
-      capturedAudio = await startVoiceRecording({ autoStopSeconds: 3 });
+      capturedAudio = await startVoiceRecording({ autoStopSeconds: 2 });
     }
     onQuickSos({ capturedAudio });
   };
@@ -309,7 +311,7 @@ export default function ZeroFrictionTriage({
           className="btn btn-sos"
           onClick={handleQuickSosClick}
           disabled={analyzing || sosCountdown > 0}
-          title="Capture GPS and 3 sec audio for immediate 112 dispatch"
+          title="Capture GPS and 2 sec audio for immediate 112 dispatch"
         >
           {sosCountdown > 0
             ? lang === 'hi'
@@ -326,8 +328,21 @@ export default function ZeroFrictionTriage({
             type="button"
             className={`scenario-pill scenario-pill-silent ${silentOpen ? 'scenario-pill-silent-active' : ''}`}
             onClick={() => {
-              setSilentOpen((prev) => !prev);
+              const nextOpen = !silentOpen;
+              setSilentOpen(nextOpen);
               setOtherOpen(false);
+              if (nextOpen) {
+                setSilentPulse(true);
+                setTimeout(() => {
+                  const el = silentPanelRef.current;
+                  if (el) {
+                    const headerOffset = 136;
+                    const y = el.getBoundingClientRect().top + window.scrollY - headerOffset;
+                    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+                  }
+                }, 50);
+                setTimeout(() => setSilentPulse(false), 1200);
+              }
             }}
           >
             <span className="scenario-tag">STEALTH • ZERO-TYPING</span>
@@ -355,7 +370,12 @@ export default function ZeroFrictionTriage({
 
       {/* Silent / Discreet SOS (Zero-Typing Mode) */}
       {silentOpen && (
-        <div className="guided-other-panel" role="region" aria-label="Silent SOS Zero-Typing Mode">
+        <div
+          ref={silentPanelRef}
+          className={`guided-other-panel silent-sos-target ${silentPulse ? 'silent-sos-pulse' : ''}`}
+          role="region"
+          aria-label="Silent SOS Zero-Typing Mode"
+        >
           <div className="section-kicker" style={{ marginBottom: '6px' }}>
             {lang === 'hi'
               ? 'साइलेंट SOS — कोई आवाज़ नहीं, कोई टाइपिंग नहीं'

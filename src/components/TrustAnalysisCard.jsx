@@ -100,9 +100,7 @@ export default function TrustAnalysisCard({
   analysis,
   authError,
   onListenText,
-  onSubmitFollowUp,
-  checkedItems,
-  onToggleChecklistItem
+  onSubmitFollowUp
 }) {
   const [followUpDraft, setFollowUpDraft] = useState('');
 
@@ -278,79 +276,6 @@ export default function TrustAnalysisCard({
           </form>
         </div>
 
-        {/* Box 3: Two-Column Immediate Safety Checklist + 60-Second Visual First-Aid Companion */}
-        <div className="trust-box trust-box-wide">
-          <div className="checklist-companion-grid">
-            <div>
-              <h3 className="card-title" style={{ fontSize: '0.95rem', marginBottom: '8px' }}>
-                {lang === 'hi' ? '3. तत्काल सुरक्षा चेकलिस्ट (0–5 मिनट)' : '3. Immediate Safety Checklist (0–5 Min)'}
-              </h3>
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '8px' }}>
-                {(analysis.user_action_checklist || []).map((item, idx) => {
-                  const id = `checklist-item-${idx}`;
-                  const checked = Boolean(checkedItems[idx]);
-                  return (
-                    <li key={idx}>
-                      <label htmlFor={id} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
-                        <input
-                          id={id}
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => onToggleChecklistItem(idx)}
-                          style={{ marginTop: '4px', width: '18px', height: '18px' }}
-                        />
-                        <span style={{ textDecoration: checked ? 'line-through' : 'none' }}>
-                          {lang === 'hi' ? item.hi : item.en}
-                        </span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-
-            {(() => {
-              const guide =
-                FIRST_AID_GUIDES[analysis.primary_category] || FIRST_AID_GUIDES.default;
-              const tutorialUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-                guide.query
-              )}`;
-              return (
-                <div className="first-aid-companion">
-                  <div className="section-kicker" style={{ marginBottom: '6px' }}>
-                    {lang === 'hi'
-                      ? '60-सेकंड विज़ुअल प्राथमिक चिकित्सा (ऑफ़लाइन)'
-                      : '60-SECOND VISUAL FIRST-AID & TUTORIAL GUIDE'}
-                  </div>
-                  <strong style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem' }}>
-                    {lang === 'hi' ? guide.titleHi : guide.titleEn}
-                  </strong>
-                  <div className="first-aid-steps">
-                    {guide.steps.map((st, idx) => (
-                      <div key={idx} className="first-aid-step-card">
-                        <FirstAidIcon type={st.icon} />
-                        <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                          {idx + 1}. {st.labelEn}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ marginTop: '10px' }}>
-                    <a
-                      href={tutorialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn"
-                      style={{ fontSize: '0.82rem', textDecoration: 'none' }}
-                    >
-                      Watch 60s Official First-Aid Guide ↗
-                    </a>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
       </div>
     </section>
   );

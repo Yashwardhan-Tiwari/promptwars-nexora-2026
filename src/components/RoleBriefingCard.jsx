@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { buildGoogleMapsUrl, formatResponderBrief } from '../utils/validators.js';
 
 const ROLES = [
@@ -20,6 +20,11 @@ export default function RoleBriefingCard({
   const [copyFeedback, setCopyFeedback] = useState('');
   const [sharePreview, setSharePreview] = useState(null);
   const tabRefs = useRef([]);
+
+  useEffect(() => {
+    const category = String(analysis?.primary_category || '').toLowerCase();
+    setActiveTab(category === 'medical' ? 1 : 0);
+  }, [analysis]);
 
   const currentRole = ROLES[activeTab];
   const mapsUrl =

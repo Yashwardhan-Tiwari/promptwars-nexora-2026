@@ -46,9 +46,6 @@ export default function TopBar({
         </div>
 
         <nav className="topbar-controls" aria-label="Primary controls">
-          <span className={statusMeta.cls} aria-label="Connectivity status">
-            {statusMeta.label}
-          </span>
 
           <select
             aria-label="Select Language"
@@ -93,6 +90,10 @@ export default function TopBar({
           >
             {ui.quickExit}
           </button>
+
+          <span className={statusMeta.cls} aria-label="Connectivity status">
+            {statusMeta.label}
+          </span>
         </nav>
       </div>
     </header>
