@@ -1,0 +1,250 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  detectVoiceCapabilities,
+  parseVoiceCommand,
+  speakText,
+  stopSpeaking
+} from '../utils/voiceAssistant.js';
+
+export default function BlindVoiceOverlay({
+  isOpen,
+  onClose,
+  lang,
+  analysis,
+  onRunAnalyze,
+  onAppendDictation,
+  onConfirmDial
+}) {
+  const [capabilities] = useState(() => detectVoiceCapabilities());
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [pendingDial, setPendingDial] = useState(null);
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopSpeaking();
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Ignore stop errors
+        }
+      }
+      setListening(false);
+      setPendingDial(null);
+      return;
+    }
+
+    const intro =
+      lang === 'hi'
+        ? 'ब्लाइंड वॉइस मोड सक्रिय है। आप कह सकते हैं: Call 112, Call Ambulance, Read Summary, या अपनी स्थिति बोलें।'
+        : 'Blind Voice Mode active. Commands: Call 112, Call Ambulance, Read Summary, Analyze, or speak your emergency.';
+    setVoiceNotice(intro);
+    speakText(intro, lang);
+  }, [isOpen, lang]);
+
+  if (!isOpen) return null;
+
+  const handleParsedCommand = (rawText) => {
+    setTranscript(rawText);
+    const cmd = parseVoiceCommand(rawText);
+
+    if (cmd.type === 'REQUEST_DIAL') {
+      setPendingDial(cmd);
+      const prompt = lang === 'hi' ? cmd.confirmPromptHi : cmd.confirmPromptEn;
+      setVoiceNotice(prompt);
+      speakText(prompt, lang);
+      return;
+    }
+
+    if (cmd.type === 'CONFIRM_DIAL' && pendingDial) {
+      const target = pendingDial;
+      setPendingDial(null);
+      onConfirmDial({ channel: 'call', number: target.number });
+      return;
+    }
+
+    if (cmd.type === 'CANCEL_DIAL') {
+      setPendingDial(null);
+      const msg = lang === 'hi' ? 'कॉल रद्द कर दी गई।' : 'Dial request cancelled.';
+      setVoiceNotice(msg);
+      speakText(msg, lang);
+      return;
+    }
+
+    if (cmd.type === 'READ_SUMMARY') {
+      const summary =
+        analysis?.bilingual_summary?.[lang] ||
+        (lang === 'hi'
+          ? 'अभी कोई विश्लेषण उपलब्ध नहीं है।'
+          : 'No analysis summary is available yet.');
+      setVoiceNotice(summary);
+      speakText(summary, lang);
+      return;
+    }
+
+    if (cmd.type === 'ANALYZE') {
+      onRunAnalyze();
+      const msg = lang === 'hi' ? 'आपातकालीन विश्लेषण शुरू किया जा रहा है।' : 'Running emergency triage analysis.';
+      setVoiceNotice(msg);
+      speakText(msg, lang);
+      return;
+    }
+
+    if (cmd.type === 'DICTATION') {
+      onAppendDictation(cmd.text);
+      const msg =
+        lang === 'hi'
+          ? `टेक्स्ट जोड़ा गया: ${cmd.text}`
+          : `Added to emergency report: ${cmd.text}`;
+      setVoiceNotice(msg);
+      speakText(msg, lang);
+    }
+  };
+
+  const toggleListening = () => {
+    if (!capabilities.speechRecognitionSupported) return;
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+
+    const RecognitionCtor = capabilities.RecognitionCtor;
+    const recognition = new RecognitionCtor();
+    recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const spoken = event.results?.[0]?.[0]?.transcript || '';
+      handleParsedCommand(spoken);
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      setVoiceNotice(
+        lang === 'hi'
+          ? 'वॉइस पहचान में समस्या आई। कृपया पुनः प्रयास करें।'
+          : 'Speech recognition encountered an issue. Please try again or use buttons below.'
+      );
+    };
+    recognition.onend = () => {
+      setListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    setListening(true);
+    recognition.start();
+  };
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="blind-voice-title"
+    >
+      <div className="modal-panel">
+        <div className="card-header">
+          <h2 id="blind-voice-title" className="card-title">
+            {lang === 'hi' ? 'ब्लाइंड वॉइस असिस्टेंट मोड' : 'Blind Voice Assistant Mode'}
+          </h2>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              stopSpeaking();
+              onClose();
+            }}
+            aria-label="Close Voice Mode"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="alert-box alert-MODERATE" aria-live="polite">
+          <strong>{lang === 'hi' ? 'स्थिति:' : 'Voice Status:'}</strong> {voiceNotice}
+        </div>
+
+        {!capabilities.speechRecognitionSupported && (
+          <div className="alert-box alert-HIGH" role="status">
+            {lang === 'hi'
+              ? 'इस ब्राउज़र में SpeechRecognition उपलब्ध नहीं है। आप नीचे दिए गए Confirm-Before-Dial वॉइस कमांड बटन का उपयोग कर सकते हैं।'
+              : 'SpeechRecognition is unavailable in this browser. You can still use SpeechSynthesis readout and accessible Confirm-Before-Dial command buttons below.'}
+          </div>
+        )}
+
+        {pendingDial && (
+          <div className="alert-box alert-CRITICAL" role="alert" aria-live="assertive">
+            <p style={{ margin: '0 0 10px 0', fontWeight: 800 }}>
+              {lang === 'hi' ? pendingDial.confirmPromptHi : pendingDial.confirmPromptEn}
+            </p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                className="btn btn-sos"
+                onClick={() => {
+                  const target = pendingDial;
+                  setPendingDial(null);
+                  onConfirmDial({ channel: 'call', number: target.number });
+                }}
+              >
+                {lang === 'hi' ? 'पुष्टि करें (Confirm Dial)' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => handleParsedCommand('Cancel')}
+              >
+                {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+          {capabilities.speechRecognitionSupported && (
+            <button type="button" className="btn btn-primary" onClick={toggleListening}>
+              {listening
+                ? lang === 'hi'
+                  ? '■ सुनना रोकें'
+                  : '■ Stop Listening'
+                : lang === 'hi'
+                  ? 'वॉइस कमांड बोलें'
+                  : 'Start Voice Command'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn"
+            onClick={() => handleParsedCommand('Call 112')}
+          >
+            {lang === 'hi' ? '"Call 112" बोलें/सिमुलेट करें' : 'Voice Command: "Call 112"'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => handleParsedCommand('Call Ambulance')}
+          >
+            {lang === 'hi' ? '"Call Ambulance"' : 'Voice Command: "Call Ambulance"'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => handleParsedCommand('Read Summary')}
+          >
+            {lang === 'hi' ? 'सारांश सुनें' : 'Read Summary'}
+          </button>
+        </div>
+
+        {transcript && (
+          <p style={{ fontSize: '0.88rem' }}>
+            <strong>{lang === 'hi' ? 'सुना गया:' : 'Heard:'}</strong> "{transcript}"
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
