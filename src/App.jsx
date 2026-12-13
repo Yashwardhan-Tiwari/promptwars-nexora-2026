@@ -403,6 +403,23 @@ export default function App() {
 
       <footer className="footer-attribution">
         <span>{getUiStrings(lang).footerDisclaimer}</span>
+        <span>
+          <a
+            href="https://github.com/Yashwardhan-Tiwari/promptwars-nexora-2026"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub Repository
+          </a>
+          {' • '}
+          <a
+            href="https://github.com/Yashwardhan-Tiwari/promptwars-nexora-2026#readme"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            README.md
+          </a>
+        </span>
       </footer>
 
       <PracticeDispatchModal
